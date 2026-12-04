@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose draws everything; the app theme only needs to be
+         no-action-bar and give the window a matching background so the
+         splash frame matches the Compose surface. -->
+    <style name="Theme.CurryChawal" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_background_light</item>
+        <item name="android:navigationBarColor">@color/brand_background_light</item>
+    </style>
+</resources>

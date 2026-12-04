@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+app/build/
+
+# Android Studio / IDE
+.idea/
+*.iml
+local.properties
+.kotlin/
+
+# Native build output
+.cxx/
+
+# Model weights and keystores must never be committed
+*.gguf
+*.keystore
+*.jks
+keystore.properties
+
+# OS junk
+.DS_Store
+Thumbs.db

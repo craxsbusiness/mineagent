@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design tokens live in Compose (ui/theme/). These are the XML-side
+         equivalents, used only by the launcher icon. -->
+    <color name="ic_launcher_background">#493326</color>
+    <color name="brand_primary">#493326</color>
+    <color name="brand_accent">#D99A32</color>
+    <color name="brand_background_light">#F8F5EF</color>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Curry Chawal</string>
+    <string name="app_tagline">A little intelligence, served offline.</string>
+</resources>

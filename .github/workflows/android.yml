@@ -1,0 +1,101 @@
+# Curry Chawal — Android CI
+#
+# Pipeline:
+#   1. Checkout (including the pinned external/llama.cpp submodule)
+#   2. JDK 17 (Temurin)
+#   3. Android SDK platform-tools / android-35 / build-tools 35.0.0 /
+#      NDK 27.0.12077973 / CMake 3.22.1 (the exact versions the build uses)
+#   4. Host JVM unit tests
+#   5. Native llama.cpp build (arm64-v8a, CMake/NDK cross-compile) +
+#      debug APK packaging
+#   6. Optional signed release APK when repository secrets are configured
+#   7. Artifact upload
+#
+# No signing credentials are hardcoded. To enable signed release builds,
+# set the following repository secrets (all optional; when absent the
+# unsigned release APK is still built and uploaded):
+#   CC_RELEASE_STORE_FILE_BASE64  base64-encoded .jks/.keystore file
+#   CC_RELEASE_STORE_PASSWORD     keystore password
+#   CC_RELEASE_KEY_ALIAS          key alias
+#   CC_RELEASE_KEY_PASSWORD       key password
+
+name: Android
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive          # fetches external/llama.cpp at its pinned commit
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK (platform-tools, android-35, build-tools 35, NDK + CMake)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            ndk;27.0.12077973
+            cmake;3.22.1
+
+      - name: Accept SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Assemble debug APK (native arm64-v8a)
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Restore release keystore (only when secrets are present)
+        if: ${{ secrets.CC_RELEASE_STORE_FILE_BASE64 != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/cc-keystore"
+          echo "${{ secrets.CC_RELEASE_STORE_FILE_BASE64 }}" | base64 -d > "$HOME/cc-keystore/release.keystore"
+          echo "CC_RELEASE_STORE_FILE=$HOME/cc-keystore/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Assemble release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ -n "${CC_RELEASE_STORE_FILE:-}" ]; then
+            extra+=("-PCC_RELEASE_STORE_FILE=$CC_RELEASE_STORE_FILE")
+            extra+=("-PCC_RELEASE_STORE_PASSWORD=${{ secrets.CC_RELEASE_STORE_PASSWORD }}")
+            extra+=("-PCC_RELEASE_KEY_ALIAS=${{ secrets.CC_RELEASE_KEY_ALIAS }}")
+            extra+=("-PCC_RELEASE_KEY_PASSWORD=${{ secrets.CC_RELEASE_KEY_PASSWORD }}")
+            echo "Building a SIGNED release APK from repository secrets."
+          else
+            echo "No signing secrets configured — building an unsigned release APK."
+          fi
+          ./gradlew :app:assembleRelease --no-daemon "${extra[@]}"
+
+      - name: Collect APKs
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/
+          cp app/build/outputs/apk/release/app-release-unsigned.apk dist/ 2>/dev/null \
+            || cp app/build/outputs/apk/release/*.apk dist/
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: curry-chawal-apks
+          path: dist/*.apk
+          if-no-files-found: error
